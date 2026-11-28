@@ -1,0 +1,158 @@
+version: '3.8'
+
+services:
+  # 1. MySQL 8.0 Relational Database
+  aurora-mysql:
+    image: mysql:8.0
+    container_name: aurora-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: aurora
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    networks:
+      - aurora-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # 2. Netflix Eureka Service Registry
+  service-registry:
+    build:
+      context: ./service-registry
+      dockerfile: Dockerfile
+    container_name: aurora-service-registry
+    ports:
+      - "8761:8761"
+    networks:
+      - aurora-network
+    restart: always
+
+  # 3. Spring Cloud API Gateway
+  api-gateway:
+    build:
+      context: ./api-gateway
+      dockerfile: Dockerfile
+    container_name: aurora-api-gateway
+    ports:
+      - "8080:8080"
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://service-registry:8761/eureka/
+    depends_on:
+      - service-registry
+    networks:
+      - aurora-network
+    restart: always
+
+  # 4. Prosumer Profile & Auth Service
+  prosumer-service:
+    build:
+      context: ./prosumer-service
+      dockerfile: Dockerfile
+    container_name: aurora-prosumer-service
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://aurora-mysql:3306/aurora?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://service-registry:8761/eureka/
+    depends_on:
+      aurora-mysql:
+        condition: service_healthy
+      service-registry:
+        condition: service_started
+    networks:
+      - aurora-network
+    restart: always
+
+  # 5. Smart Meter IoT Telemetry Service
+  telemetry-service:
+    build:
+      context: ./telemetry-service
+      dockerfile: Dockerfile
+    container_name: aurora-telemetry-service
+    ports:
+      - "8082:8082"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://aurora-mysql:3306/aurora?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://service-registry:8761/eureka/
+    depends_on:
+      aurora-mysql:
+        condition: service_healthy
+      service-registry:
+        condition: service_started
+    networks:
+      - aurora-network
+    restart: always
+
+  # 6. Continuous Double Auction Matching Service
+  matching-service:
+    build:
+      context: ./matching-service
+      dockerfile: Dockerfile
+    container_name: aurora-matching-service
+    ports:
+      - "8083:8083"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://aurora-mysql:3306/aurora?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://service-registry:8761/eureka/
+    depends_on:
+      aurora-mysql:
+        condition: service_healthy
+      service-registry:
+        condition: service_started
+    networks:
+      - aurora-network
+    restart: always
+
+  # 7. Settlement & Blockchain Ledger Service
+  settlement-service:
+    build:
+      context: ./settlement-service
+      dockerfile: Dockerfile
+    container_name: aurora-settlement-service
+    ports:
+      - "8084:8084"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://aurora-mysql:3306/aurora?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://service-registry:8761/eureka/
+    depends_on:
+      aurora-mysql:
+        condition: service_healthy
+      service-registry:
+        condition: service_started
+    networks:
+      - aurora-network
+    restart: always
+
+  # 8. React Vite Frontend Web Application
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: aurora-frontend
+    ports:
+      - "5173:5173"
+    depends_on:
+      - api-gateway
+    networks:
+      - aurora-network
+    restart: always
+
+networks:
+  aurora-network:
+    driver: bridge
+
+volumes:
+  mysql-data:

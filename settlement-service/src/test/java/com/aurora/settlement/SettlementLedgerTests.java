@@ -31,10 +31,10 @@ class SettlementLedgerTests {
 
         SettlementDto settlement = settlementService.executeSettlement(req);
         
-        // AssertJ Fluent Assertions
+     
         assertThat(settlement).isNotNull();
         assertThat(settlement.getSettlementId()).isNotNull();
-        assertThat(settlement.getCryptoHash()).isNotNull().hasSize(64); // SHA-256 is 64 hex characters
+        assertThat(settlement.getCryptoHash()).isNotNull().hasSize(64); 
         assertThat(settlement.getSettlementStatus()).isEqualTo("COMPLETED");
 
         LedgerVerificationResult verification = settlementService.verifyLedgerIntegrity();
