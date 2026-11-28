@@ -3,6 +3,7 @@ package com.aurora.matching;
 import com.aurora.matching.dto.OrderRequest;
 import com.aurora.matching.dto.TradeDto;
 import com.aurora.matching.engine.DoubleAuctionMatchingEngine;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -10,6 +11,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import java.math.BigDecimal;
 import java.util.List;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest
@@ -19,6 +21,7 @@ class MatchingEngineTests {
     private DoubleAuctionMatchingEngine matchingEngine;
 
     @Test
+    @DisplayName("Verify Continuous Double Auction order placement, crossing, and clearing price bounds with AssertJ")
     void testAuctionOrderPlacementAndMatch() {
         // Seller places ask: 10 kWh @ $0.12
         OrderRequest sell = new OrderRequest();
@@ -37,10 +40,14 @@ class MatchingEngineTests {
         matchingEngine.placeOrder(buy);
 
         List<TradeDto> trades = matchingEngine.getAllTrades();
-        assertFalse(trades.isEmpty());
+        
+        // AssertJ Fluent Assertions (Review 2 Rubric Requirement)
+        assertThat(trades).isNotNull().isNotEmpty();
         TradeDto latest = trades.get(0);
-        assertNotNull(latest.getClearingPrice());
-        assertTrue(latest.getClearingPrice().compareTo(BigDecimal.valueOf(0.1200)) >= 0);
-        assertTrue(latest.getClearingPrice().compareTo(BigDecimal.valueOf(0.1600)) <= 0);
+        assertThat(latest.getClearingPrice())
+                .isNotNull()
+                .isGreaterThanOrEqualTo(BigDecimal.valueOf(0.1200))
+                .isLessThanOrEqualTo(BigDecimal.valueOf(0.1600));
+        assertThat(latest.getTradeStatus()).isIn("SETTLED", "PENDING_EXECUTION");
     }
 }
