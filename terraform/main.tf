@@ -118,6 +118,10 @@ resource "aws_instance" "aurora_server" {
               apt-get update -y
               apt-get install -y ca-certificates curl gnupg lsb-release git
 
+              # Install Java 21, Maven and Docker
+              apt-get update -y
+              apt-get install -y ca-certificates curl gnupg lsb-release git openjdk-21-jdk maven
+
               # Install Docker
               mkdir -p /etc/apt/keyrings
               curl -fsSL https://download.docker.com/linux/ubuntu/gpg | gpg --dearmor -o /etc/apt/keyrings/docker.gpg
@@ -129,10 +133,11 @@ resource "aws_instance" "aurora_server" {
               systemctl enable docker
               usermod -aG docker ubuntu
 
-              # Clone Aurora Repository & Run Docker Compose
+              # Clone Aurora Repository, Build Microservice JARs & Launch Docker Compose
               cd /home/ubuntu
               git clone https://github.com/MathewAddala/Aurora.git
               cd Aurora
+              mvn clean package -DskipTests
               docker compose up -d --build
               EOF
 
