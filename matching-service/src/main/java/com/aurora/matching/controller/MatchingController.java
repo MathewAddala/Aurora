@@ -36,7 +36,7 @@ public class MatchingController {
     }
 
     @GetMapping("/trades/prosumer/{prosumerId}")
-    public ResponseEntity<List<TradeDto>> getProsumerTrades(@PathVariable Long prosumerId) {
+    public ResponseEntity<List<TradeDto>> getProsumerTrades(@PathVariable("prosumerId") Long prosumerId) {
         return ResponseEntity.ok(matchingEngine.getTradesForProsumer(prosumerId));
     }
 

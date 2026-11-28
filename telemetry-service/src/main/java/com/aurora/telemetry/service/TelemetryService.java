@@ -31,24 +31,20 @@ public class TelemetryService {
     }
 
     public List<TelemetryDto> getHistoryForProsumer(Long prosumerId) {
-        return telemetryRepository.findAll().stream()
-                .filter(t -> t.getProsumerId().equals(prosumerId))
-                .sorted((a, b) -> b.getReadingId().compareTo(a.getReadingId()))
+        return telemetryRepository.findByProsumerIdOrderByRecordedAtDesc(prosumerId).stream()
                 .map(this::toDto)
                 .collect(Collectors.toList());
     }
 
     public TelemetryDto getLatestReading(Long prosumerId) {
-        return telemetryRepository.findAll().stream()
-                .filter(t -> t.getProsumerId().equals(prosumerId))
-                .sorted((a, b) -> b.getReadingId().compareTo(a.getReadingId()))
-                .findFirst()
+        return telemetryRepository.findFirstByProsumerIdOrderByRecordedAtDesc(prosumerId)
                 .map(this::toDto)
                 .orElse(null);
     }
 
     public List<TelemetryDto> getAllRecentReadings() {
         return telemetryRepository.findAll().stream()
+                .filter(t -> t != null && t.getRecordedAt() != null)
                 .sorted((a, b) -> b.getRecordedAt().compareTo(a.getRecordedAt()))
                 .limit(50)
                 .map(this::toDto)
@@ -96,13 +92,18 @@ public class TelemetryService {
     }
 
     public TelemetryDto toDto(Telemetry t) {
+        if (t == null) return null;
         TelemetryDto dto = new TelemetryDto();
         dto.setReadingId(t.getReadingId());
         dto.setProsumerId(t.getProsumerId());
         dto.setEnergyGenerated(t.getEnergyGenerated());
         dto.setEnergyConsumed(t.getEnergyConsumed());
-        dto.setNetSurplus(t.getNetSurplus());
-        dto.setSolarIrradiance(t.getSolarIrradiance());
+        BigDecimal net = t.getNetSurplus();
+        if (net == null && t.getEnergyGenerated() != null && t.getEnergyConsumed() != null) {
+            net = t.getEnergyGenerated().subtract(t.getEnergyConsumed());
+        }
+        dto.setNetSurplus(net);
+        dto.setSolarIrradiance(t.getSolarIrradiance() != null ? t.getSolarIrradiance() : 850.0);
         dto.setRecordedAt(t.getRecordedAt());
         return dto;
     }

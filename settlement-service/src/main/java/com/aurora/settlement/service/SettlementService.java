@@ -11,6 +11,7 @@ import com.aurora.settlement.repository.LedgerBlockRepository;
 import com.aurora.settlement.repository.SettlementRepository;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.web.client.RestTemplateBuilder;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestTemplate;
@@ -111,20 +112,23 @@ public class SettlementService implements CommandLineRunner {
 
     private void updateProsumerWallets(Long sellerId, Long buyerId, BigDecimal amount) {
         try {
-            // Credit seller
-            restTemplate.postForEntity(
-                    "http://localhost:8081/api/prosumers/" + sellerId + "/wallet/credit",
-                    Map.of("amount", amount),
-                    Map.class
-            );
-            // Debit buyer
-            restTemplate.postForEntity(
+            // 1. Debit buyer first - verify sufficient balance before crediting seller
+            ResponseEntity<Map> debitRes = restTemplate.postForEntity(
                     "http://localhost:8081/api/prosumers/" + buyerId + "/wallet/debit",
                     Map.of("amount", amount),
                     Map.class
             );
+
+            // 2. Credit seller only if debit succeeds
+            if (debitRes != null && debitRes.getStatusCode().is2xxSuccessful()) {
+                restTemplate.postForEntity(
+                        "http://localhost:8081/api/prosumers/" + sellerId + "/wallet/credit",
+                        Map.of("amount", amount),
+                        Map.class
+                );
+            }
         } catch (Exception e) {
-            System.err.println("Note: Prosumer service wallet update bypassed (service may be starting): " + e.getMessage());
+            System.err.println("Note: Prosumer service wallet update notification: " + e.getMessage());
         }
     }
 

@@ -2,7 +2,7 @@ import axios from 'axios';
 
 const client = axios.create({
   baseURL: '/api',
-  timeout: 5000,
+  timeout: 15000,
 });
 
 // Attach JWT Bearer token to all outgoing requests
@@ -69,6 +69,10 @@ export const api = {
 
   register: async (userData) => {
     const res = await client.post('/auth/register', userData);
+    if (res.data && res.data.token) {
+      localStorage.setItem('aurora_token', res.data.token);
+      localStorage.setItem('aurora_user', JSON.stringify(res.data));
+    }
     return res.data;
   },
 

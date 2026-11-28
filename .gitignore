@@ -54,3 +54,11 @@ PROJECT_DOCUMENTATION.md
 review1_preparation.md
 linkedin_assets/
 sql/
+
+# Credentials & Local Secrets
+*.env
+*.env.*
+*.secrets
+application-local.properties
+application-dev.properties
+

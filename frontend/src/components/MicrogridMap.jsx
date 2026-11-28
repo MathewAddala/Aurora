@@ -1,8 +1,22 @@
 import React from 'react';
 import { Activity, Sun, Zap, Server, RefreshCw } from 'lucide-react';
 
-export default function MicrogridMap({ gridAggregate, onRefresh, latestTrade, prosumers }) {
+export default function MicrogridMap({ gridAggregate, onRefresh, latestTrade, prosumers, trades = [], orderBook = {} }) {
   const isSurplus = (gridAggregate?.netGridBalanceKwh || 0) >= 0;
+
+  // Dynamic calculations for Node 1: Sasank (Seller / Prosumer #2)
+  const sasankTrades = trades.filter(t => Number(t.sellerId) === 2);
+  const sasankSold = sasankTrades.reduce((sum, t) => sum + (Number(t.energyAmount) || 0), 0);
+  const sasankGen = gridAggregate?.totalGenerationKwh != null ? Number(gridAggregate.totalGenerationKwh) : 14.5;
+  const sasankLoad = 3.2;
+  const sasankNetSurplus = Math.max(0, sasankGen - sasankLoad);
+  const sasankRemSurplus = Math.max(0, sasankNetSurplus - sasankSold);
+
+  // Dynamic calculations for Node 2: Vijay (Buyer / Consumer #3)
+  const vijayTrades = trades.filter(t => Number(t.buyerId) === 3);
+  const vijayReceived = vijayTrades.reduce((sum, t) => sum + (Number(t.energyAmount) || 0), 0);
+  const vijayDemand = gridAggregate?.totalConsumptionKwh != null ? Number(gridAggregate.totalConsumptionKwh) : 10.4;
+  const vijayRemDeficit = Math.max(0, vijayDemand - vijayReceived);
 
   return (
     <div className="space-y-5">
@@ -159,9 +173,9 @@ export default function MicrogridMap({ gridAggregate, onRefresh, latestTrade, pr
             </div>
             <div className="mt-2 bg-[#141414] p-2.5 rounded-lg text-left border border-neutral-800 min-w-[130px]">
               <p className="text-xs font-semibold text-white">Sasank (Seller)</p>
-              <p className="text-[11px] font-mono text-emerald-400 font-medium">+6.0 kWh Rem. Surplus</p>
-              <span className="text-[10px] font-mono text-neutral-400 block">Sold: 10.0 kWh</span>
-              <span className="text-[9px] font-mono text-neutral-500 block">Gen: 20.0 • Load: 4.0</span>
+              <p className="text-[11px] font-mono text-emerald-400 font-medium">+{sasankRemSurplus.toFixed(1)} kWh Rem. Surplus</p>
+              <span className="text-[10px] font-mono text-neutral-400 block">Sold: {sasankSold.toFixed(1)} kWh</span>
+              <span className="text-[9px] font-mono text-neutral-500 block">Gen: {sasankGen.toFixed(1)} • Load: {sasankLoad.toFixed(1)}</span>
             </div>
           </div>
 
@@ -173,9 +187,9 @@ export default function MicrogridMap({ gridAggregate, onRefresh, latestTrade, pr
             </div>
             <div className="mt-2 bg-[#141414] p-2.5 rounded-lg text-left border border-neutral-800 min-w-[130px]">
               <p className="text-xs font-semibold text-white">Vijay (Buyer)</p>
-              <p className="text-[11px] font-mono text-amber-400 font-medium">-0.4 kWh Rem. Deficit</p>
-              <span className="text-[10px] font-mono text-neutral-400 block">Received: 10.0 kWh</span>
-              <span className="text-[9px] font-mono text-neutral-500 block">Demand: 10.4 kWh</span>
+              <p className="text-[11px] font-mono text-amber-400 font-medium">-{vijayRemDeficit.toFixed(1)} kWh Rem. Deficit</p>
+              <span className="text-[10px] font-mono text-neutral-400 block">Received: {vijayReceived.toFixed(1)} kWh</span>
+              <span className="text-[9px] font-mono text-neutral-500 block">Demand: {vijayDemand.toFixed(1)} kWh</span>
             </div>
           </div>
 
@@ -183,7 +197,7 @@ export default function MicrogridMap({ gridAggregate, onRefresh, latestTrade, pr
           <div className="absolute top-[23%] left-1/2 -translate-x-1/2 bg-neutral-900 border border-neutral-800 px-3 py-1 rounded-full text-[11px] font-mono text-white flex items-center space-x-1.5 shadow-md">
             <span className="w-1.5 h-1.5 rounded-full bg-[#00A3FF]"></span>
             <span>
-              Direct P2P: Sasank ➔ Vijay @ ${latestTrade?.clearingPrice ? Number(latestTrade.clearingPrice).toFixed(4) : '1.5000'}/kWh
+              Direct P2P: Sasank ➔ Vijay @ ${latestTrade?.clearingPrice ? Number(latestTrade.clearingPrice).toFixed(4) : '0.1500'}/kWh
             </span>
           </div>
 

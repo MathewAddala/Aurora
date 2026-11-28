@@ -23,9 +23,9 @@ export default function OrderBook({ orderBook, trades, onPlaceOrder, onTriggerMa
     setTimeout(() => setIsMatching(false), 600);
   };
 
-  const lowestAsk = orderBook?.sellOrders?.[0]?.pricePerKwh || 0.14;
-  const highestBid = orderBook?.buyOrders?.[0]?.pricePerKwh || 0.17;
-  const spread = (lowestAsk - highestBid).toFixed(4);
+  const lowestAsk = orderBook?.sellOrders?.[0]?.pricePerKwh != null ? Number(orderBook.sellOrders[0].pricePerKwh) : null;
+  const highestBid = orderBook?.buyOrders?.[0]?.pricePerKwh != null ? Number(orderBook.buyOrders[0].pricePerKwh) : null;
+  const spread = (lowestAsk != null && highestBid != null) ? (lowestAsk - highestBid).toFixed(4) : '0.0000';
 
   return (
     <div className="space-y-6">

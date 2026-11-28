@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Zap, ShoppingBag, Plus, Wallet, ArrowDownRight, ArrowRight, Layers } from 'lucide-react';
+import { Zap, ShoppingBag, Plus, Wallet, ArrowDownRight, ArrowRight, Layers, Radio } from 'lucide-react';
 import { api } from '../services/api';
 
 export default function ConsumerPortal({ currentUser }) {
@@ -15,14 +15,18 @@ export default function ConsumerPortal({ currentUser }) {
   const [bidPrice, setBidPrice] = useState('1.5000');
   const [bidMsg, setBidMsg] = useState('');
 
+  // Smart Meter Demand Ingestion State
+  const [meterDemand, setMeterDemand] = useState('10.4');
+  const [meterMsg, setMeterMsg] = useState('');
+
   const loadConsumerData = async () => {
     if (!currentUser) return;
     try {
       const [latestReading, orderBook, allTrades, userProfile] = await Promise.all([
-        api.getTelemetryLatest(currentUser.prosumerId),
-        api.getOrderBook(),
-        api.getAllTrades(),
-        api.getProsumerById(currentUser.prosumerId)
+        api.getTelemetryLatest(currentUser.prosumerId).catch(() => null),
+        api.getOrderBook().catch(() => ({ sellOrders: [], buyOrders: [] })),
+        api.getAllTrades().catch(() => []),
+        api.getProsumerById(currentUser.prosumerId).catch(() => null)
       ]);
 
       if (latestReading) {
@@ -73,12 +77,34 @@ export default function ConsumerPortal({ currentUser }) {
     }
   };
 
-  // Energy & Financial Mathematics
-  const demandKwh = telemetry?.energyConsumed ? Number(telemetry.energyConsumed) : 10.40;
+  const handleIngestDemand = async (e) => {
+    e.preventDefault();
+    setMeterMsg('');
+    try {
+      const saved = await api.ingestReading({
+        prosumerId: currentUser.prosumerId,
+        energyGenerated: 0.0,
+        energyConsumed: parseFloat(meterDemand),
+        solarIrradiance: 800.0
+      });
+      if (saved) {
+        setTelemetry(saved);
+      }
+      setMeterMsg('Smart meter load profile recorded into database.');
+      await loadConsumerData();
+      setTimeout(() => setMeterMsg(''), 4000);
+    } catch (err) {
+      setMeterMsg('Failed to record meter load: ' + (err.message || 'Error'));
+    }
+  };
+
+  // Energy & Financial Mathematics (Accurate Real-Time Accounting)
+  const demandKwh = telemetry?.energyConsumed != null ? Number(telemetry.energyConsumed) : 10.40;
   const totalEnergyPurchased = purchases.reduce((sum, t) => sum + (Number(t.energyAmount) || 0), 0);
   const totalSpent = purchases.reduce((sum, t) => sum + (Number(t.totalCost) || 0), 0);
-  const remainingDeficit = Math.max(0, demandKwh - totalEnergyPurchased);
   const activeBidsAmount = myBids.reduce((sum, b) => sum + (Number(b.remainingAmount) || 0), 0);
+  // Remaining deficit correctly accounts for both executed purchases and currently active bids
+  const remainingDeficit = Math.max(0, demandKwh - totalEnergyPurchased - activeBidsAmount);
 
   // Authority wallet balance from DB or computed with trade expenses
   const liveWalletBalance = profile?.walletBalance != null
@@ -172,7 +198,7 @@ export default function ConsumerPortal({ currentUser }) {
               <span className="text-xs text-neutral-400 font-mono">kWh</span>
             </div>
             <span className="text-[11px] font-mono text-neutral-400 block mt-1">
-              {remainingDeficit > 0 ? (activeBidsAmount > 0 ? `${activeBidsAmount.toFixed(1)} kWh bid active` : 'Pending Peer Fulfillment') : 'Demand Fully Satisfied'}
+              {remainingDeficit > 0 ? (activeBidsAmount > 0 ? `${activeBidsAmount.toFixed(1)} kWh bid active in market` : 'Ready to source') : 'Active bids cover demand'}
             </span>
           </div>
         </div>
@@ -181,82 +207,123 @@ export default function ConsumerPortal({ currentUser }) {
         <div className="mt-4 pt-3 border-t border-neutral-800/60 flex flex-wrap items-center justify-between text-[11px] font-mono text-neutral-400 gap-2">
           <span>Household Demand: <strong className="text-white font-medium">{demandKwh.toFixed(2)} kWh</strong></span>
           <span>•</span>
-          <span>Green Solar Received: <strong className="text-emerald-400 font-medium">{totalEnergyPurchased.toFixed(2)} kWh</strong></span>
+          <span>Active Buy Bids: <strong className="text-cyan-400 font-medium">{activeBidsAmount.toFixed(2)} kWh</strong></span>
           <span>•</span>
-          <span>Unfulfilled Residual: <strong className="text-amber-400 font-medium">{remainingDeficit.toFixed(2)} kWh</strong></span>
+          <span>Uncovered Deficit: <strong className="text-amber-400 font-medium">{remainingDeficit.toFixed(2)} kWh</strong></span>
           <span>•</span>
-          <span>Renewable Offset: <strong className="text-white font-medium">{((totalEnergyPurchased / (demandKwh || 1)) * 100).toFixed(1)}%</strong></span>
+          <span>Lifetime Energy Sourced: <strong className="text-emerald-400 font-medium">{totalEnergyPurchased.toFixed(2)} kWh</strong> ({purchases.length} purchases)</span>
         </div>
       </div>
 
       {/* Main Action Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         
-        {/* Form: Submit Buy Bid */}
-        <div className="bg-[#0C0C0C] border border-neutral-800/80 p-6 rounded-2xl">
-          <div className="flex items-center space-x-2 pb-3 mb-4 border-b border-neutral-800/60">
-            <ShoppingBag className="w-4 h-4 text-[#00A3FF]" />
-            <h2 className="text-sm font-semibold text-white tracking-tight">
-              Place Buy Demand Bid
-            </h2>
-          </div>
-
-          {bidMsg && (
-            <div className="mb-4 p-3 rounded-lg bg-neutral-900 border border-neutral-800 text-neutral-200 text-xs font-mono">
-              {bidMsg}
-            </div>
-          )}
-
-          <form onSubmit={handleCreateBuyBid} className="space-y-3.5 text-xs">
-            <div>
-              <label className="block text-neutral-400 mb-1 font-mono uppercase text-[10px]">
-                Energy Required (kWh)
-              </label>
-              <input
-                type="number"
-                step="0.5"
-                value={bidAmount}
-                onChange={(e) => setBidAmount(e.target.value)}
-                className="w-full bg-[#141414] border border-neutral-800 rounded-lg px-3 py-2 text-white font-mono text-xs focus:border-[#00A3FF] focus:outline-none transition"
-                required
-              />
+        {/* Left Column: Demand Telemetry & Buy Bid */}
+        <div className="space-y-5">
+          {/* Card 1: Simulate Smart Meter Demand */}
+          <div className="bg-[#0C0C0C] border border-neutral-800/80 p-6 rounded-2xl">
+            <div className="flex items-center space-x-2 pb-3 mb-4 border-b border-neutral-800/60">
+              <Radio className="w-4 h-4 text-[#00A3FF]" />
+              <h2 className="text-sm font-semibold text-white tracking-tight">
+                Submit Smart Meter Demand Telemetry
+              </h2>
             </div>
 
-            <div>
-              <label className="block text-neutral-400 mb-1 font-mono uppercase text-[10px]">
-                Maximum Purchase Bid Limit ($/kWh)
-              </label>
-              <div className="relative">
-                <span className="absolute left-3 top-2 text-neutral-500 text-xs font-mono">$</span>
+            {meterMsg && (
+              <div className="mb-4 p-3 rounded-lg bg-neutral-900 border border-neutral-800 text-neutral-200 text-xs font-mono">
+                {meterMsg}
+              </div>
+            )}
+
+            <form onSubmit={handleIngestDemand} className="space-y-3.5 text-xs">
+              <div>
+                <label className="block text-neutral-400 mb-1 font-mono uppercase text-[10px]">
+                  Consumer Active Load (kWh)
+                </label>
                 <input
                   type="number"
-                  step="0.005"
-                  value={bidPrice}
-                  onChange={(e) => setBidPrice(e.target.value)}
-                  className="w-full bg-[#141414] border border-neutral-800 rounded-lg pl-7 pr-3 py-2 text-white font-mono text-xs focus:border-[#00A3FF] focus:outline-none transition"
+                  step="0.1"
+                  value={meterDemand}
+                  onChange={(e) => setMeterDemand(e.target.value)}
+                  className="w-full bg-[#141414] border border-neutral-800 rounded-lg px-3 py-2 text-white font-mono text-xs focus:border-[#00A3FF] focus:outline-none transition"
                   required
                 />
               </div>
-              <p className="text-[10px] text-neutral-500 font-mono mt-1">
-                Suggested Bid: ${availableAsks.length > 0 ? Number(availableAsks[0].pricePerKwh).toFixed(4) : '1.0000'} / kWh
-              </p>
+              <button
+                type="submit"
+                className="w-full py-2.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-white font-medium text-xs tracking-wider uppercase transition flex items-center justify-center space-x-2"
+              >
+                <span>Record Demand Telemetry</span>
+              </button>
+            </form>
+          </div>
+
+          {/* Card 2: Place Buy Demand Bid */}
+          <div className="bg-[#0C0C0C] border border-neutral-800/80 p-6 rounded-2xl">
+            <div className="flex items-center space-x-2 pb-3 mb-4 border-b border-neutral-800/60">
+              <ShoppingBag className="w-4 h-4 text-[#00A3FF]" />
+              <h2 className="text-sm font-semibold text-white tracking-tight">
+                Place Buy Demand Bid
+              </h2>
             </div>
 
-            <div className="p-3 bg-neutral-900/60 rounded-lg border border-neutral-800/80 flex justify-between items-center font-mono">
-              <span className="text-neutral-400">Total Purchase Budget Cap:</span>
-              <span className="text-white font-semibold">
-                ${(parseFloat(bidAmount || 0) * parseFloat(bidPrice || 0)).toFixed(2)}
-              </span>
-            </div>
+            {bidMsg && (
+              <div className="mb-4 p-3 rounded-lg bg-neutral-900 border border-neutral-800 text-neutral-200 text-xs font-mono">
+                {bidMsg}
+              </div>
+            )}
 
-            <button
-              type="submit"
-              className="w-full py-2.5 rounded-lg bg-[#0284C7] hover:bg-[#00A3FF] text-white font-medium text-xs tracking-wider uppercase flex items-center justify-center space-x-2 transition mt-2 shadow-[0_0_15px_rgba(0,163,255,0.25)]"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Submit Buy Bid to Market</span>
-            </button>
-          </form>
+            <form onSubmit={handleCreateBuyBid} className="space-y-3.5 text-xs">
+              <div>
+                <label className="block text-neutral-400 mb-1 font-mono uppercase text-[10px]">
+                  Energy Required (kWh)
+                </label>
+                <input
+                  type="number"
+                  step="0.5"
+                  value={bidAmount}
+                  onChange={(e) => setBidAmount(e.target.value)}
+                  className="w-full bg-[#141414] border border-neutral-800 rounded-lg px-3 py-2 text-white font-mono text-xs focus:border-[#00A3FF] focus:outline-none transition"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-neutral-400 mb-1 font-mono uppercase text-[10px]">
+                  Maximum Purchase Bid Limit ($/kWh)
+                </label>
+                <div className="relative">
+                  <span className="absolute left-3 top-2 text-neutral-500 text-xs font-mono">$</span>
+                  <input
+                    type="number"
+                    step="0.005"
+                    value={bidPrice}
+                    onChange={(e) => setBidPrice(e.target.value)}
+                    className="w-full bg-[#141414] border border-neutral-800 rounded-lg pl-7 pr-3 py-2 text-white font-mono text-xs focus:border-[#00A3FF] focus:outline-none transition"
+                    required
+                  />
+                </div>
+                <p className="text-[10px] text-neutral-500 font-mono mt-1">
+                  Suggested Bid: ${availableAsks.length > 0 ? Number(availableAsks[0].pricePerKwh).toFixed(4) : '1.0000'} / kWh
+                </p>
+              </div>
+
+              <div className="p-3 bg-neutral-900/60 rounded-lg border border-neutral-800/80 flex justify-between items-center font-mono">
+                <span className="text-neutral-400">Total Purchase Budget Cap:</span>
+                <span className="text-white font-semibold">
+                  ${(parseFloat(bidAmount || 0) * parseFloat(bidPrice || 0)).toFixed(2)}
+                </span>
+              </div>
+
+              <button
+                type="submit"
+                className="w-full py-2.5 rounded-lg bg-[#0284C7] hover:bg-[#00A3FF] text-white font-medium text-xs tracking-wider uppercase flex items-center justify-center space-x-2 transition mt-2 shadow-[0_0_15px_rgba(0,163,255,0.25)]"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Submit Buy Bid to Market</span>
+              </button>
+            </form>
+          </div>
         </div>
 
         {/* Live Marketplace Feed */}

@@ -30,7 +30,7 @@ public class TelemetryController {
     }
 
     @GetMapping("/prosumer/{prosumerId}/latest")
-    public ResponseEntity<TelemetryDto> getLatestReading(@PathVariable Long prosumerId) {
+    public ResponseEntity<TelemetryDto> getLatestReading(@PathVariable("prosumerId") Long prosumerId) {
         TelemetryDto reading = telemetryService.getLatestReading(prosumerId);
         if (reading == null) {
             return ResponseEntity.notFound().build();
@@ -39,7 +39,7 @@ public class TelemetryController {
     }
 
     @GetMapping("/prosumer/{prosumerId}/history")
-    public ResponseEntity<List<TelemetryDto>> getHistory(@PathVariable Long prosumerId) {
+    public ResponseEntity<List<TelemetryDto>> getHistory(@PathVariable("prosumerId") Long prosumerId) {
         return ResponseEntity.ok(telemetryService.getHistoryForProsumer(prosumerId));
     }
 

@@ -74,13 +74,13 @@ public class DoubleAuctionMatchingEngine implements CommandLineRunner {
     public List<TradeDto> matchOrders() {
         List<TradeDto> executedTrades = new ArrayList<>();
 
-        // Fetch active Asks sorted lowest price first
-        List<EnergyOrder> asks = orderRepository.findByOrderTypeAndStatusOrderByPricePerKwhAsc("SELL_SURPLUS", "OPEN");
-        asks.addAll(orderRepository.findByOrderTypeAndStatusOrderByPricePerKwhAsc("SELL_SURPLUS", "PARTIALLY_FILLED"));
+        List<String> activeStatuses = List.of("OPEN", "PARTIALLY_FILLED");
 
-        // Fetch active Bids sorted highest price first
-        List<EnergyOrder> bids = orderRepository.findByOrderTypeAndStatusOrderByPricePerKwhDesc("BUY_DEMAND", "OPEN");
-        bids.addAll(orderRepository.findByOrderTypeAndStatusOrderByPricePerKwhDesc("BUY_DEMAND", "PARTIALLY_FILLED"));
+        // Fetch active Asks strictly sorted lowest price first
+        List<EnergyOrder> asks = orderRepository.findByOrderTypeAndStatusInOrderByPricePerKwhAsc("SELL_SURPLUS", activeStatuses);
+
+        // Fetch active Bids strictly sorted highest price first
+        List<EnergyOrder> bids = orderRepository.findByOrderTypeAndStatusInOrderByPricePerKwhDesc("BUY_DEMAND", activeStatuses);
 
         int askIdx = 0;
         int bidIdx = 0;
@@ -89,9 +89,9 @@ public class DoubleAuctionMatchingEngine implements CommandLineRunner {
             EnergyOrder ask = asks.get(askIdx);
             EnergyOrder bid = bids.get(bidIdx);
 
-            // Cannot trade with oneself
+            // Cannot trade with oneself - advance bid so ask remains available for other buyers
             if (ask.getProsumerId().equals(bid.getProsumerId())) {
-                askIdx++;
+                bidIdx++;
                 continue;
             }
 

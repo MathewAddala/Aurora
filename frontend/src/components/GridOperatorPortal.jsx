@@ -18,15 +18,15 @@ export default function GridOperatorPortal({ currentUser }) {
   const loadOperatorData = async () => {
     try {
       const [agg, book, tradeList, blocks, settlementList, prosumerList] = await Promise.all([
-        api.getGridAggregate(),
-        api.getOrderBook(),
-        api.getAllTrades(),
-        api.getLedgerBlocks(),
-        api.getAllSettlements(),
-        api.getProsumers()
+        api.getGridAggregate().catch(() => null),
+        api.getOrderBook().catch(() => ({ sellOrders: [], buyOrders: [] })),
+        api.getAllTrades().catch(() => []),
+        api.getLedgerBlocks().catch(() => []),
+        api.getAllSettlements().catch(() => []),
+        api.getProsumers().catch(() => [])
       ]);
 
-      setGridAggregate(agg);
+      if (agg) setGridAggregate(agg);
       setOrderBook(book || { sellOrders: [], buyOrders: [] });
       setTrades(tradeList || []);
       setLedgerBlocks(blocks || []);
@@ -134,6 +134,8 @@ export default function GridOperatorPortal({ currentUser }) {
           prosumers={prosumers}
           onRefresh={loadOperatorData}
           latestTrade={trades?.[0]}
+          trades={trades}
+          orderBook={orderBook}
         />
       )}
 

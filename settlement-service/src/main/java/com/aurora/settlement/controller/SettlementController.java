@@ -31,7 +31,7 @@ public class SettlementController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<SettlementDto> getSettlementById(@PathVariable Long id) {
+    public ResponseEntity<SettlementDto> getSettlementById(@PathVariable("id") Long id) {
         return settlementService.getSettlementById(id)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
