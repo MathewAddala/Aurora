@@ -18,20 +18,29 @@ public class SettlementClient {
     }
 
     public boolean triggerSettlement(Long tradeId, Long sellerId, Long buyerId, BigDecimal transferAmount) {
-        try {
-            String settlementUrl = "http://localhost:8084/api/settlement/execute";
-            Map<String, Object> request = Map.of(
-                    "tradeId", tradeId,
-                    "sellerId", sellerId,
-                    "buyerId", buyerId,
-                    "transferAmount", transferAmount
-            );
+        String[] candidateUrls = {
+                "http://settlement-service:8084/api/settlement/execute",
+                "http://api-gateway:8080/api/settlement/execute",
+                "http://localhost:8084/api/settlement/execute"
+        };
+        Map<String, Object> request = Map.of(
+                "tradeId", tradeId,
+                "sellerId", sellerId,
+                "buyerId", buyerId,
+                "transferAmount", transferAmount
+        );
 
-            ResponseEntity<Map> response = restTemplate.postForEntity(settlementUrl, request, Map.class);
-            return response.getStatusCode().is2xxSuccessful();
-        } catch (Exception e) {
-            System.err.println("Warning: Settlement service notification failed (Settlement Service may be offline or starting): " + e.getMessage());
-            return false;
+        for (String url : candidateUrls) {
+            try {
+                ResponseEntity<Map> response = restTemplate.postForEntity(url, request, Map.class);
+                if (response.getStatusCode().is2xxSuccessful()) {
+                    return true;
+                }
+            } catch (Exception ignored) {
+                // Try next endpoint
+            }
         }
+        System.err.println("Warning: Settlement service notification failed across all candidate endpoints.");
+        return false;
     }
 }

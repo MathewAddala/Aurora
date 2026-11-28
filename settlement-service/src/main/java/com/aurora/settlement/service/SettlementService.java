@@ -111,25 +111,35 @@ public class SettlementService implements CommandLineRunner {
     }
 
     private void updateProsumerWallets(Long sellerId, Long buyerId, BigDecimal amount) {
-        try {
-            // 1. Debit buyer first - verify sufficient balance before crediting seller
-            ResponseEntity<Map> debitRes = restTemplate.postForEntity(
-                    "http://localhost:8081/api/prosumers/" + buyerId + "/wallet/debit",
-                    Map.of("amount", amount),
-                    Map.class
-            );
+        String[] baseUrls = {
+                "http://prosumer-service:8081",
+                "http://api-gateway:8080",
+                "http://localhost:8081"
+        };
 
-            // 2. Credit seller only if debit succeeds
-            if (debitRes != null && debitRes.getStatusCode().is2xxSuccessful()) {
-                restTemplate.postForEntity(
-                        "http://localhost:8081/api/prosumers/" + sellerId + "/wallet/credit",
+        for (String baseUrl : baseUrls) {
+            try {
+                // 1. Debit buyer first - verify sufficient balance before crediting seller
+                ResponseEntity<Map> debitRes = restTemplate.postForEntity(
+                        baseUrl + "/api/prosumers/" + buyerId + "/wallet/debit",
                         Map.of("amount", amount),
                         Map.class
                 );
+
+                // 2. Credit seller only if debit succeeds
+                if (debitRes != null && debitRes.getStatusCode().is2xxSuccessful()) {
+                    restTemplate.postForEntity(
+                            baseUrl + "/api/prosumers/" + sellerId + "/wallet/credit",
+                            Map.of("amount", amount),
+                            Map.class
+                    );
+                    return; // Successfully updated wallets
+                }
+            } catch (Exception ignored) {
+                // Try next endpoint candidate
             }
-        } catch (Exception e) {
-            System.err.println("Note: Prosumer service wallet update notification: " + e.getMessage());
         }
+        System.err.println("Note: Prosumer service wallet update notification bypassed.");
     }
 
     public List<SettlementDto> getAllSettlements() {
